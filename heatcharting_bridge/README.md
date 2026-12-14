@@ -39,3 +39,36 @@ Output goes to `heatcharting_bridge/out/<symbol>_<interval>.pine`, with a
 - Candles are the median of the sample paths. The band is the 10th–90th
   percentile of the paths' closes. This is model output, not a trading signal.
 - Kronos-small on CPU takes about 1.5 minutes for 48 bars × 8 paths.
+
+## Kronos Radar (companion to Flow Radar)
+
+```bash
+python heatcharting_bridge/kronos_radar.py --interval 15m
+```
+
+Runs Kronos on a watchlist (default BTCUSDT, ETHUSDT, SOLUSDT, XAUUSD, NIFTY;
+change it with `--markets "NAME=YAHOO,..."`) and writes
+`out/kronos_radar_<interval>.pine`. On HeatCharting it shows a table with each
+market's bias, expected move, P(up), and the nearest unmitigated order block
+or FVG above and below price, with P(touch): the share of Kronos sample paths
+that reach that zone within the horizon. On whichever watchlist market the chart
+shows, it also draws the forecast and the two zones. If the table doesn't
+appear, turn on **Also show radar as a label** in the indicator's inputs.
+
+Zones come from simple textbook rules, not Flow Radar's own algorithm.
+A zone right next to price will show a P(touch) near 100%.
+CPU time: about 17 minutes for 5 markets × 16 paths × 48 bars.
+
+## Check a script in HeatCharting's engine before pasting
+
+HeatCharting runs Pine on Resin 0.2.2 (`@nullarch/resin`). To compile-check and
+dry-run a generated script:
+
+```bash
+npm i --ignore-scripts @nullarch/resin@0.2.2
+node node_modules/@nullarch/resin/bin/resin.mjs check heatcharting_bridge/out
+```
+
+The scripts avoid `timeframe.in_seconds()`, which returns one day in Resin 0.2.2
+whatever the chart's timeframe. They measure bar spacing from the chart's own
+bar times instead.

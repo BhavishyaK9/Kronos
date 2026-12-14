@@ -166,10 +166,12 @@ var fC  = array.from({fmt(fc['close'], nd)})
 var fLo = array.from({fmt(fc['p10'], nd)})
 var fHi = array.from({fmt(fc['p90'], nd)})
 
-// Capture this chart's close on the bar the forecast starts from.
+// This chart's close on the last bar at or before the forecast start (the last assignment wins).
 var float chartAnchor = na
-if time <= ANCHOR_T and time + timeframe.in_seconds() * 1000 > ANCHOR_T
+if time <= ANCHOR_T
     chartAnchor := close
+// Bar spacing measured from the chart itself (Resin's timeframe.in_seconds() defaults to 1 day).
+barSec = math.min(time - time[1], time[1] - time[2], time[2] - time[3]) / 1000
 
 if barstate.islast
     k = rescale and not na(chartAnchor) ? chartAnchor / ANCHOR_CLOSE : 1.0
@@ -189,7 +191,7 @@ if barstate.islast
             tp = array.get(fT, i - 1)
             line.new(tp, array.get(fHi, i - 1) * k, t, array.get(fHi, i) * k, xloc=xloc.bar_time, color=bandCol, style=line.style_dotted)
             line.new(tp, array.get(fLo, i - 1) * k, t, array.get(fLo, i) * k, xloc=xloc.bar_time, color=bandCol, style=line.style_dotted)
-    tfNote = timeframe.in_seconds() != STEP_SEC ? "\\nSwitch chart to {interval} for alignment" : ""
+    tfNote = not na(barSec) and barSec != STEP_SEC ? "\\nSwitch chart to {interval} for alignment" : ""
     staleNote = time > array.get(fT, n - 1) ? "\\nForecast expired: re-run the script" : ""
     label.new(array.get(fT, 0), array.get(fH, 0) * k, "Kronos {interval} forecast\\nmade {made}" + tfNote + staleNote, xloc=xloc.bar_time, style=label.style_label_down, color=color.new(#7e57c2, 10), textcolor=color.white, size=size.small)
 """

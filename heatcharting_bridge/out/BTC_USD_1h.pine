@@ -27,8 +27,10 @@ var fHi = array.from(47735.42, 47612.25, 47797.06, 47907.45, 47858.29, 47694.50,
 
 // Capture this chart's close on the bar the forecast starts from.
 var float chartAnchor = na
-if time <= ANCHOR_T and time + timeframe.in_seconds() * 1000 > ANCHOR_T
+if time <= ANCHOR_T
     chartAnchor := close
+// Bar spacing measured from the chart itself (Resin's timeframe.in_seconds() defaults to 1 day).
+barSec = math.min(time - time[1], time[1] - time[2], time[2] - time[3]) / 1000
 
 if barstate.islast
     k = rescale and not na(chartAnchor) ? chartAnchor / ANCHOR_CLOSE : 1.0
@@ -48,6 +50,6 @@ if barstate.islast
             tp = array.get(fT, i - 1)
             line.new(tp, array.get(fHi, i - 1) * k, t, array.get(fHi, i) * k, xloc=xloc.bar_time, color=bandCol, style=line.style_dotted)
             line.new(tp, array.get(fLo, i - 1) * k, t, array.get(fLo, i) * k, xloc=xloc.bar_time, color=bandCol, style=line.style_dotted)
-    tfNote = timeframe.in_seconds() != STEP_SEC ? "\nSwitch chart to 1h for alignment" : ""
+    tfNote = not na(barSec) and barSec != STEP_SEC ? "\nSwitch chart to 1h for alignment" : ""
     staleNote = time > array.get(fT, n - 1) ? "\nForecast expired: re-run the script" : ""
     label.new(array.get(fT, 0), array.get(fH, 0) * k, "Kronos 1h forecast\nmade 2026-12-14 04:03 UTC" + tfNote + staleNote, xloc=xloc.bar_time, style=label.style_label_down, color=color.new(#7e57c2, 10), textcolor=color.white, size=size.small)
