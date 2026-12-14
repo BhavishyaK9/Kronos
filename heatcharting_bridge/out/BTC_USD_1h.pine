@@ -1,0 +1,53 @@
+//@version=5
+// Kronos forecast BTC-USD 1h
+// Generated 2026-12-14 04:03 UTC by heatcharting_bridge/kronos_to_pine.py (Kronos-small, 8 sample paths).
+// Data: Yahoo Finance "BTC-USD". Last input bar: 2026-12-14 04:00 UTC, close 47346.62.
+// Forecast: 48 bars, median close at end 50431.46 (+6.52%).
+// This is a static snapshot. Re-run the script to refresh it. Not financial advice.
+indicator("Kronos forecast BTC-USD 1h", overlay=true, max_lines_count=500, max_boxes_count=500, max_labels_count=10)
+
+showCandles = input.bool(true, "Show forecast candles")
+showBand    = input.bool(true, "Show 10-90% range band")
+rescale     = input.bool(true, "Match chart price at forecast start", tooltip="Scales the forecast so its start matches this chart's close at the anchor bar. Use it when the chart's feed differs slightly from Yahoo (e.g. XAUUSD spot vs GC=F futures).")
+upCol   = input.color(color.new(#26a69a, 35), "Up candle")
+dnCol   = input.color(color.new(#ef5350, 35), "Down candle")
+bandCol = input.color(color.new(#7e57c2, 20), "Band")
+
+ANCHOR_T     = 1797220800000
+ANCHOR_CLOSE = 47346.62
+STEP_SEC     = 3600
+
+var fT  = array.from(1797224400000, 1797228000000, 1797231600000, 1797235200000, 1797238800000, 1797242400000, 1797246000000, 1797249600000, 1797253200000, 1797256800000, 1797260400000, 1797264000000, 1797267600000, 1797271200000, 1797274800000, 1797278400000, 1797282000000, 1797285600000, 1797289200000, 1797292800000, 1797296400000, 1797300000000, 1797303600000, 1797307200000, 1797310800000, 1797314400000, 1797318000000, 1797321600000, 1797325200000, 1797328800000, 1797332400000, 1797336000000, 1797339600000, 1797343200000, 1797346800000, 1797350400000, 1797354000000, 1797357600000, 1797361200000, 1797364800000, 1797368400000, 1797372000000, 1797375600000, 1797379200000, 1797382800000, 1797386400000, 1797390000000, 1797393600000)
+var fO  = array.from(47223.37, 47231.04, 47375.63, 47326.30, 47259.41, 47382.55, 47331.02, 47276.57, 47357.52, 47675.82, 47512.96, 47545.95, 47622.87, 47557.08, 47516.09, 47408.77, 47622.70, 47672.90, 47812.28, 47805.14, 47816.15, 47826.26, 47775.54, 47941.14, 47889.31, 47803.79, 47999.47, 48046.22, 47937.93, 48031.89, 48047.23, 48055.78, 48137.66, 48142.93, 48232.66, 48445.18, 48923.10, 49083.48, 48964.27, 49075.65, 49233.24, 49306.58, 49174.25, 50052.66, 49962.29, 49161.21, 50314.62, 50214.54)
+var fH  = array.from(47503.61, 47602.30, 47720.92, 47578.18, 47672.28, 47666.54, 47680.69, 47543.87, 47793.84, 47970.45, 47863.78, 47914.35, 47943.57, 47883.69, 47772.66, 47830.41, 47967.46, 48018.60, 48138.16, 48083.91, 48158.24, 48093.99, 48146.37, 48255.59, 48118.33, 48187.05, 48319.45, 48358.00, 48271.91, 48425.42, 48320.93, 48475.94, 48389.06, 48470.62, 48688.55, 48830.30, 49280.81, 49407.99, 49293.45, 49409.86, 49692.00, 49909.31, 50172.68, 50317.48, 50255.52, 50619.16, 50552.14, 50684.63)
+var fL  = array.from(46956.16, 47056.07, 47152.36, 47067.16, 47095.76, 47060.16, 47040.99, 47051.05, 47163.57, 47371.24, 47064.32, 47344.11, 47223.83, 47279.96, 47184.59, 47271.34, 47453.52, 47494.84, 47637.03, 47536.18, 47453.73, 47505.02, 47612.77, 47757.59, 47536.64, 47669.96, 47826.69, 47868.79, 47651.52, 47840.80, 47728.25, 47893.12, 47881.77, 47841.62, 47944.54, 48196.42, 48696.46, 48847.48, 48763.88, 48893.27, 49078.57, 49014.55, 48978.54, 49613.20, 49648.94, 48869.70, 50002.80, 49979.92)
+var fC  = array.from(47143.06, 47284.31, 47357.67, 47227.34, 47364.96, 47262.77, 47360.02, 47197.84, 47578.18, 47556.27, 47509.98, 47662.23, 47512.09, 47521.67, 47348.80, 47573.98, 47688.40, 47767.20, 47859.03, 47716.74, 47874.08, 47694.61, 47890.96, 47972.36, 47680.12, 47958.09, 48041.29, 48074.09, 47918.02, 48166.05, 47916.68, 48234.84, 48083.00, 48129.61, 48406.00, 48543.71, 49112.67, 49146.52, 48999.56, 49190.09, 49442.96, 49420.77, 49511.64, 50070.83, 50028.93, 50350.62, 50228.51, 50431.46)
+var fLo = array.from(47143.06, 47081.65, 47026.86, 46999.51, 47066.42, 47010.93, 46965.66, 46932.21, 46885.44, 47067.92, 46994.36, 46925.58, 46876.64, 46854.37, 46832.05, 47235.97, 47105.75, 47118.22, 47029.99, 46974.45, 46894.88, 46897.21, 46877.10, 46843.20, 46827.98, 46856.64, 47156.45, 47440.16, 47412.22, 47378.07, 47280.89, 47202.42, 47133.83, 47083.17, 47035.41, 47338.22, 47723.64, 48244.57, 48383.07, 48516.88, 49079.86, 48930.78, 48917.65, 48869.48, 48764.61, 49072.18, 48799.31, 48887.86)
+var fHi = array.from(47735.42, 47612.25, 47797.06, 47907.45, 47858.29, 47694.50, 47812.91, 47904.59, 48070.95, 48287.30, 48297.58, 48364.62, 48469.64, 48512.52, 48686.41, 48619.69, 48501.86, 48660.92, 48970.07, 49045.53, 49304.50, 49493.39, 49514.01, 49155.65, 48977.31, 48984.41, 48859.02, 49107.92, 49398.36, 49584.80, 49596.23, 49653.70, 49420.64, 49657.22, 49629.89, 49993.11, 50829.38, 51447.80, 52049.39, 52031.71, 52150.47, 51888.22, 51827.03, 51506.95, 51431.16, 51516.32, 51935.45, 52357.21)
+
+// Capture this chart's close on the bar the forecast starts from.
+var float chartAnchor = na
+if time <= ANCHOR_T and time + timeframe.in_seconds() * 1000 > ANCHOR_T
+    chartAnchor := close
+
+if barstate.islast
+    k = rescale and not na(chartAnchor) ? chartAnchor / ANCHOR_CLOSE : 1.0
+    halfW = int(STEP_SEC * 1000 * 0.35)
+    n = array.size(fT)
+    for i = 0 to n - 1
+        t  = array.get(fT, i)
+        o  = array.get(fO, i) * k
+        h  = array.get(fH, i) * k
+        l  = array.get(fL, i) * k
+        c  = array.get(fC, i) * k
+        if showCandles
+            col = c >= o ? upCol : dnCol
+            line.new(t, h, t, l, xloc=xloc.bar_time, color=col, width=1)
+            box.new(t - halfW, math.max(o, c), t + halfW, math.min(o, c), xloc=xloc.bar_time, border_color=col, bgcolor=col)
+        if showBand and i > 0
+            tp = array.get(fT, i - 1)
+            line.new(tp, array.get(fHi, i - 1) * k, t, array.get(fHi, i) * k, xloc=xloc.bar_time, color=bandCol, style=line.style_dotted)
+            line.new(tp, array.get(fLo, i - 1) * k, t, array.get(fLo, i) * k, xloc=xloc.bar_time, color=bandCol, style=line.style_dotted)
+    tfNote = timeframe.in_seconds() != STEP_SEC ? "\nSwitch chart to 1h for alignment" : ""
+    staleNote = time > array.get(fT, n - 1) ? "\nForecast expired: re-run the script" : ""
+    label.new(array.get(fT, 0), array.get(fH, 0) * k, "Kronos 1h forecast\nmade 2026-12-14 04:03 UTC" + tfNote + staleNote, xloc=xloc.bar_time, style=label.style_label_down, color=color.new(#7e57c2, 10), textcolor=color.white, size=size.small)
