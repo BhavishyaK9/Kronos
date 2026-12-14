@@ -1,0 +1,120 @@
+//@version=5
+// Kronos Radar (1m) - companion to HeatCharting Flow Radar.
+// Generated 2026-12-14 04:51 UTC by heatcharting_bridge/kronos_radar.py (Kronos-small, 16 paths per market, 48-bar horizon).
+// Data: Yahoo Finance. Zones are simple OB/FVG rules, not Flow Radar's own. Static snapshot, not financial advice.
+indicator("Kronos Radar 1m", overlay=true, max_lines_count=500, max_boxes_count=500, max_labels_count=20)
+
+showTable  = input.bool(true, "Show radar table")
+showRadarLabel = input.bool(false, "Also show radar as a label", tooltip="Fallback if the table does not appear on your chart.")
+tablePos   = input.string("Top right", "Table position", options=["Top right", "Top left", "Bottom right", "Bottom left"])
+showFc     = input.bool(true, "Draw forecast on this chart")
+showBand   = input.bool(true, "Show 10-90% band")
+showZones  = input.bool(true, "Show nearest zones")
+forceMkt   = input.string("Auto", "Market to draw", options=["Auto", "BTCUSDT", "XAUUSD"], tooltip="Auto picks the watchlist market whose name appears in this chart's ticker.")
+rescale    = input.bool(true, "Match chart price at forecast start")
+upCol   = input.color(color.new(#26a69a, 35), "Up")
+dnCol   = input.color(color.new(#ef5350, 35), "Down")
+bandCol = input.color(color.new(#7e57c2, 20), "Band")
+
+L        = 48
+STEP_SEC = 60
+var mName   = array.from("BTCUSDT", "XAUUSD")
+var mAnchT  = array.from(1797223380000, 1797222840000)
+var mPrice  = array.from(47171.8594, 3723.8000)
+var mMove   = array.from(0.92625618, 0.61608553)
+var mPUp    = array.from(100.0000, 100.0000)
+var zaBot   = array.from(47179.1719, 3724.6001)
+var zaTop   = array.from(47190.6719, 3726.1001)
+var zaKind  = array.from("FVG", "OB")
+var zaP     = array.from(100.0000, 100.0000)
+var zbBot   = array.from(na, 3721.8000)
+var zbTop   = array.from(na, 3723.5000)
+var zbKind  = array.from("", "OB")
+var zbP     = array.from(na, 93.7500)
+var fT  = array.from(1797223440000, 1797223500000, 1797223560000, 1797223620000, 1797223680000, 1797223740000, 1797223800000, 1797223860000, 1797223920000, 1797223980000, 1797224040000, 1797224100000, 1797224160000, 1797224220000, 1797224280000, 1797224340000, 1797224400000, 1797224460000, 1797224520000, 1797224580000, 1797224640000, 1797224700000, 1797224760000, 1797224820000, 1797224880000, 1797224940000, 1797225000000, 1797225060000, 1797225120000, 1797225180000, 1797225240000, 1797225300000, 1797225360000, 1797225420000, 1797225480000, 1797225540000, 1797225600000, 1797225660000, 1797225720000, 1797225780000, 1797225840000, 1797225900000, 1797225960000, 1797226020000, 1797226080000, 1797226140000, 1797226200000, 1797226260000, 1797222900000, 1797222960000, 1797223020000, 1797223080000, 1797223140000, 1797223200000, 1797223260000, 1797223320000, 1797223380000, 1797223440000, 1797223500000, 1797223560000, 1797223620000, 1797223680000, 1797223740000, 1797223800000, 1797223860000, 1797223920000, 1797223980000, 1797224040000, 1797224100000, 1797224160000, 1797224220000, 1797224280000, 1797224340000, 1797224400000, 1797224460000, 1797224520000, 1797224580000, 1797224640000, 1797224700000, 1797224760000, 1797224820000, 1797224880000, 1797224940000, 1797225000000, 1797225060000, 1797225120000, 1797225180000, 1797225240000, 1797225300000, 1797225360000, 1797225420000, 1797225480000, 1797225540000, 1797225600000, 1797225660000, 1797225720000)
+var fO  = array.from(47178.4180, 47182.8672, 47186.7734, 47190.0117, 47196.9609, 47209.5078, 47218.2188, 47235.2500, 47252.6953, 47267.1875, 47287.6094, 47290.3828, 47291.0078, 47303.3984, 47308.2500, 47315.4414, 47328.6719, 47350.4844, 47390.1016, 47408.7891, 47413.6406, 47416.0703, 47445.6484, 47459.7188, 47468.2344, 47469.2578, 47473.8516, 47485.1406, 47479.8594, 47498.4805, 47508.2969, 47509.2656, 47491.0312, 47510.9531, 47515.6523, 47520.7461, 47538.7539, 47551.7031, 47559.2852, 47559.3516, 47558.9883, 47566.7500, 47574.4805, 47580.3828, 47582.1875, 47594.1016, 47606.0156, 47616.8672, 3723.3489, 3723.7351, 3723.8030, 3723.9404, 3724.5034, 3724.4790, 3724.6357, 3724.6494, 3724.7478, 3725.3008, 3725.3083, 3726.1299, 3725.9475, 3725.9351, 3725.8701, 3726.4126, 3727.0518, 3727.0349, 3727.1252, 3727.7114, 3728.0027, 3728.8125, 3728.7979, 3729.8406, 3729.9365, 3730.3223, 3730.1982, 3730.9663, 3732.2920, 3733.7861, 3732.6836, 3732.9580, 3733.2849, 3733.4043, 3734.8037, 3736.6475, 3735.4263, 3737.4136, 3739.5132, 3739.2642, 3739.8579, 3740.5876, 3741.2964, 3742.8843, 3742.2122, 3744.3174, 3745.1538, 3745.6912)
+var fH  = array.from(47191.1250, 47192.7500, 47197.3594, 47202.3945, 47204.6016, 47223.5234, 47234.4375, 47253.5781, 47271.5195, 47279.7891, 47303.9219, 47307.5039, 47313.6641, 47312.5156, 47323.5703, 47325.5938, 47352.1953, 47385.3281, 47410.2031, 47425.4492, 47428.4766, 47448.9805, 47464.9102, 47473.9062, 47483.2539, 47487.0312, 47489.0156, 47506.3750, 47500.0078, 47525.7070, 47517.7148, 47513.4375, 47506.4141, 47534.6719, 47528.8750, 47531.2773, 47555.9648, 47565.0703, 47565.0742, 47572.0234, 47569.7812, 47575.1016, 47588.6680, 47588.0586, 47597.2422, 47599.5625, 47625.6719, 47627.3125, 3723.8660, 3724.0505, 3724.1553, 3724.6367, 3724.8174, 3724.8804, 3724.8835, 3724.8228, 3725.3335, 3725.7021, 3726.2656, 3726.1653, 3725.9932, 3726.2979, 3726.7695, 3727.5027, 3727.6909, 3727.6895, 3728.0625, 3728.0554, 3728.8767, 3729.8315, 3730.2861, 3730.0510, 3730.6616, 3732.1279, 3731.9888, 3733.3745, 3734.0845, 3735.6387, 3733.5942, 3734.0532, 3736.3589, 3734.7251, 3737.6514, 3737.8682, 3741.4663, 3740.8232, 3740.4590, 3740.4407, 3742.5615, 3743.7354, 3744.5022, 3745.0767, 3746.0303, 3747.1660, 3746.4934, 3748.4233)
+var fL  = array.from(47166.2656, 47170.0469, 47173.3984, 47176.4688, 47176.6016, 47197.2422, 47193.5312, 47221.0625, 47221.3828, 47234.3828, 47257.8906, 47267.6719, 47269.4375, 47273.3906, 47287.2422, 47281.1602, 47273.1211, 47327.4531, 47360.1875, 47370.3164, 47396.7188, 47399.1367, 47426.9258, 47442.0039, 47446.9453, 47449.7695, 47455.2969, 47468.5625, 47463.7734, 47483.6289, 47497.7578, 47483.7656, 47476.2344, 47493.5781, 47496.5312, 47516.1719, 47534.5703, 47542.4922, 47549.9883, 47554.8398, 47537.7422, 47550.6992, 47562.9609, 47564.4180, 47573.0664, 47582.1250, 47591.1367, 47597.6250, 3723.1370, 3723.1660, 3723.3389, 3723.6599, 3724.1287, 3724.2100, 3724.0518, 3724.1138, 3724.4873, 3724.6331, 3724.7061, 3725.2808, 3725.1870, 3725.2876, 3725.1628, 3726.0718, 3726.2568, 3726.1187, 3726.5305, 3726.7666, 3727.1992, 3727.5996, 3727.7163, 3728.4871, 3728.0586, 3727.8027, 3729.3447, 3729.8013, 3731.7451, 3732.3201, 3731.2539, 3732.6392, 3731.8584, 3732.3008, 3733.5378, 3735.3052, 3733.7183, 3736.8875, 3738.8640, 3738.6375, 3737.8774, 3739.8047, 3741.2964, 3741.5205, 3740.9097, 3742.9890, 3743.1719, 3744.3677)
+var fC  = array.from(47181.3984, 47182.2656, 47186.0625, 47190.9102, 47189.2266, 47210.7109, 47222.9688, 47239.5391, 47261.3203, 47274.0391, 47281.5938, 47292.1328, 47296.7852, 47298.1602, 47309.8320, 47316.9844, 47325.6758, 47371.7422, 47396.0391, 47410.3164, 47415.6797, 47433.4922, 47457.6094, 47466.0000, 47477.9531, 47481.9453, 47481.1875, 47496.9570, 47500.0078, 47517.5391, 47516.9766, 47503.3984, 47504.1289, 47522.9297, 47521.4531, 47525.8438, 47549.9531, 47556.7891, 47559.4688, 47565.5391, 47563.3477, 47566.9062, 47579.6289, 47576.5977, 47590.3047, 47592.8984, 47615.8672, 47608.7891, 3723.5095, 3723.5210, 3723.5549, 3724.2227, 3724.2305, 3724.3545, 3724.6306, 3724.5061, 3725.0796, 3725.2319, 3725.6401, 3725.7939, 3725.6538, 3725.8486, 3726.1082, 3726.5710, 3726.3179, 3726.3896, 3727.2053, 3727.6885, 3728.3745, 3728.8477, 3729.3325, 3729.2212, 3728.9141, 3729.9570, 3730.9160, 3731.8628, 3733.0623, 3732.7915, 3732.7744, 3733.6660, 3733.5830, 3733.7629, 3736.2595, 3736.6606, 3736.8196, 3738.9106, 3739.2097, 3740.2593, 3740.6875, 3740.7373, 3742.6741, 3742.8311, 3745.3950, 3745.7617, 3745.4041, 3746.7417)
+var fLo = array.from(47139.1641, 47153.9531, 47148.0391, 47151.5859, 47155.8008, 47154.8906, 47160.2969, 47172.5625, 47168.9414, 47185.8906, 47208.4297, 47215.4258, 47206.2500, 47220.6719, 47244.2188, 47261.7500, 47255.5938, 47284.0078, 47324.8359, 47322.7344, 47347.2500, 47369.0234, 47371.3984, 47363.5664, 47386.8438, 47400.5195, 47412.0234, 47432.3906, 47424.5000, 47447.8164, 47443.6172, 47442.1133, 47441.4297, 47457.6719, 47471.0430, 47473.0078, 47476.7812, 47465.9961, 47489.5234, 47484.7734, 47515.6367, 47529.4258, 47527.3633, 47516.3203, 47514.8750, 47530.4961, 47535.6484, 47555.5938, 3722.7039, 3722.5430, 3722.2046, 3722.5837, 3721.7822, 3722.5317, 3722.7456, 3723.1919, 3723.7908, 3724.2407, 3723.9150, 3724.2639, 3723.9661, 3724.7324, 3724.1462, 3724.8442, 3725.2966, 3725.5596, 3725.3357, 3726.5942, 3727.1125, 3726.5383, 3727.0359, 3727.2842, 3727.1436, 3727.1389, 3727.4673, 3728.6926, 3728.8159, 3728.5122, 3729.4644, 3729.4717, 3730.2900, 3731.5913, 3731.5698, 3732.2461, 3732.9507, 3734.5598, 3735.5469, 3735.5063, 3738.2212, 3738.1523, 3739.0386, 3738.5049, 3739.3940, 3740.3994, 3741.5073, 3740.9863)
+var fHi = array.from(47193.5000, 47194.3711, 47201.8750, 47235.1797, 47255.6875, 47276.7031, 47268.8516, 47281.5625, 47299.1914, 47314.2188, 47327.7578, 47339.7422, 47371.7422, 47368.6133, 47372.8008, 47384.3359, 47381.3516, 47429.3281, 47434.4609, 47445.8164, 47450.8203, 47467.6094, 47493.7266, 47518.8047, 47516.6289, 47509.4492, 47539.3125, 47550.0430, 47551.8281, 47598.7617, 47586.7617, 47603.2969, 47610.6133, 47634.7031, 47624.8906, 47628.5820, 47623.8477, 47653.4805, 47669.8672, 47679.8008, 47691.3477, 47679.2578, 47670.9844, 47669.2617, 47681.3281, 47677.0391, 47698.7734, 47701.2617, 3724.7656, 3724.8284, 3725.6460, 3725.2727, 3725.0894, 3725.4390, 3725.9568, 3725.7710, 3726.1599, 3726.5190, 3726.9062, 3726.8193, 3727.4229, 3726.7017, 3728.3223, 3728.5483, 3728.5361, 3729.0059, 3730.0244, 3729.2070, 3729.6152, 3730.0740, 3731.3857, 3732.2378, 3732.8086, 3735.4814, 3736.8394, 3739.7070, 3739.8916, 3739.0527, 3739.6807, 3741.7749, 3741.2314, 3742.9199, 3742.5684, 3745.4893, 3745.2249, 3744.3745, 3745.4600, 3745.5542, 3747.6948, 3747.4468, 3747.8955, 3749.6743, 3748.9458, 3751.5803, 3753.6113, 3753.7256)
+
+// Which watchlist market is this chart?
+var int cur = -1
+if barstate.isfirst
+    for m = 0 to array.size(mName) - 1
+        nm = array.get(mName, m)
+        if (forceMkt == "Auto" and str.contains(str.upper(syminfo.ticker), nm)) or forceMkt == nm
+            cur := m
+            break
+
+// This chart's close on the forecast's anchor bar, for rescaling.
+var float chartAnchor = na
+if cur >= 0
+    aT = array.get(mAnchT, cur)
+    if time <= aT
+        chartAnchor := close
+// Bar spacing measured from the chart itself (Resin's timeframe.in_seconds() defaults to 1 day).
+barSec = math.min(time - time[1], time[1] - time[2], time[2] - time[3]) / 1000
+
+pct(v) => na(v) ? "-" : str.tostring(v, "#") + "%"
+mv(v) => (v >= 0 ? "+" : "") + str.tostring(v, "#.##") + "%"
+zoneTxt(kind, bot, top, p) => na(bot) ? "none" : kind + " " + str.tostring(bot, format.mintick) + "-" + str.tostring(top, format.mintick) + "  " + pct(p)
+
+if barstate.islast
+    if showTable
+        pos = tablePos == "Top left" ? position.top_left : tablePos == "Bottom right" ? position.bottom_right : tablePos == "Bottom left" ? position.bottom_left : position.top_right
+        n = array.size(mName)
+        tb = table.new(pos, 6, n + 2, bgcolor=color.new(color.black, 15), border_width=1, border_color=color.new(color.gray, 70))
+        hdr = color.new(#7e57c2, 0)
+        table.cell(tb, 0, 0, "Kronos Radar " + timeframe.period, text_color=color.white, bgcolor=hdr, text_size=size.small)
+        table.cell(tb, 1, 0, "Bias", text_color=color.white, bgcolor=hdr, text_size=size.small)
+        table.cell(tb, 2, 0, "Exp. move", text_color=color.white, bgcolor=hdr, text_size=size.small)
+        table.cell(tb, 3, 0, "P(up)", text_color=color.white, bgcolor=hdr, text_size=size.small)
+        table.cell(tb, 4, 0, "Zone above  P(touch)", text_color=color.white, bgcolor=hdr, text_size=size.small)
+        table.cell(tb, 5, 0, "Zone below  P(touch)", text_color=color.white, bgcolor=hdr, text_size=size.small)
+        for m = 0 to n - 1
+            pu = array.get(mPUp, m)
+            bias = pu >= 65 ? "Bullish" : pu <= 35 ? "Bearish" : "Neutral"
+            bc = pu >= 65 ? color.new(#26a69a, 0) : pu <= 35 ? color.new(#ef5350, 0) : color.gray
+            rowBg = m == cur ? color.new(#7e57c2, 60) : na
+            table.cell(tb, 0, m + 1, array.get(mName, m), text_color=color.white, bgcolor=rowBg, text_size=size.small, text_halign=text.align_left)
+            table.cell(tb, 1, m + 1, bias, text_color=bc, bgcolor=rowBg, text_size=size.small)
+            table.cell(tb, 2, m + 1, mv(array.get(mMove, m)), text_color=bc, bgcolor=rowBg, text_size=size.small)
+            table.cell(tb, 3, m + 1, pct(pu), text_color=color.white, bgcolor=rowBg, text_size=size.small)
+            table.cell(tb, 4, m + 1, zoneTxt(array.get(zaKind, m), array.get(zaBot, m), array.get(zaTop, m), array.get(zaP, m)), text_color=color.new(#ef5350, 0), bgcolor=rowBg, text_size=size.small)
+            table.cell(tb, 5, m + 1, zoneTxt(array.get(zbKind, m), array.get(zbBot, m), array.get(zbTop, m), array.get(zbP, m)), text_color=color.new(#26a69a, 0), bgcolor=rowBg, text_size=size.small)
+        lastT = array.get(fT, array.size(fT) - 1)
+        note = "made 2026-12-14 04:51 UTC · " + str.tostring(L) + " bars" + (not na(barSec) and barSec != STEP_SEC ? " · switch chart to 1m" : "") + (time > lastT ? " · EXPIRED, re-run" : "")
+        table.cell(tb, 0, n + 1, note, text_color=color.gray, text_size=size.tiny, text_halign=text.align_left)
+
+    if showRadarLabel
+        txt = "Kronos Radar " + timeframe.period
+        for m = 0 to array.size(mName) - 1
+            pu = array.get(mPUp, m)
+            txt += "
+" + array.get(mName, m) + "  " + (pu >= 65 ? "Bullish" : pu <= 35 ? "Bearish" : "Neutral") + " " + mv(array.get(mMove, m)) + "  P(up) " + pct(pu) + "  above: " + zoneTxt(array.get(zaKind, m), array.get(zaBot, m), array.get(zaTop, m), array.get(zaP, m)) + "  below: " + zoneTxt(array.get(zbKind, m), array.get(zbBot, m), array.get(zbTop, m), array.get(zbP, m))
+        label.new(bar_index, high, txt, style=label.style_label_left, color=color.new(color.black, 15), textcolor=color.white, size=size.small, textalign=text.align_left)
+    if cur >= 0
+        k = rescale and not na(chartAnchor) ? chartAnchor / array.get(mPrice, cur) : 1.0
+        base = cur * L
+        t0 = array.get(fT, base)
+        tEnd = array.get(fT, base + L - 1)
+        halfW = int(STEP_SEC * 1000 * 0.35)
+        if showZones
+            if not na(array.get(zaBot, cur))
+                box.new(array.get(mAnchT, cur), array.get(zaTop, cur) * k, tEnd, array.get(zaBot, cur) * k, xloc=xloc.bar_time, border_color=color.new(#ef5350, 50), bgcolor=color.new(#ef5350, 85), text=array.get(zaKind, cur) + " above · P(touch) " + pct(array.get(zaP, cur)), text_color=color.new(#ef5350, 0), text_size=size.small, text_halign=text.align_right)
+            if not na(array.get(zbBot, cur))
+                box.new(array.get(mAnchT, cur), array.get(zbTop, cur) * k, tEnd, array.get(zbBot, cur) * k, xloc=xloc.bar_time, border_color=color.new(#26a69a, 50), bgcolor=color.new(#26a69a, 85), text=array.get(zbKind, cur) + " below · P(touch) " + pct(array.get(zbP, cur)), text_color=color.new(#26a69a, 0), text_size=size.small, text_halign=text.align_right)
+        for i = 0 to L - 1
+            t = array.get(fT, base + i)
+            o = array.get(fO, base + i) * k
+            c = array.get(fC, base + i) * k
+            if showFc
+                col = c >= o ? upCol : dnCol
+                line.new(t, array.get(fH, base + i) * k, t, array.get(fL, base + i) * k, xloc=xloc.bar_time, color=col)
+                box.new(t - halfW, math.max(o, c), t + halfW, math.min(o, c), xloc=xloc.bar_time, border_color=col, bgcolor=col)
+            if showBand and i > 0
+                tp = array.get(fT, base + i - 1)
+                line.new(tp, array.get(fHi, base + i - 1) * k, t, array.get(fHi, base + i) * k, xloc=xloc.bar_time, color=bandCol, style=line.style_dotted)
+                line.new(tp, array.get(fLo, base + i - 1) * k, t, array.get(fLo, base + i) * k, xloc=xloc.bar_time, color=bandCol, style=line.style_dotted)

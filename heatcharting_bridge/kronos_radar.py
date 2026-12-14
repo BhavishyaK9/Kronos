@@ -30,7 +30,7 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from kronos_to_pine import INTERVALS, MODELS, fetch_yahoo, future_timestamps  # noqa: E402
+from kronos_to_pine import INTERVALS, MODELS, fetch_yahoo, future_timestamps, trading_hours  # noqa: E402
 from kronos_to_pine import Kronos, KronosTokenizer, KronosPredictor  # noqa: E402
 
 # HeatCharting symbol = Yahoo ticker. The HeatCharting name is matched against the chart's ticker.
@@ -100,7 +100,7 @@ def run_radar(markets, interval, lookback, pred_len, samples, model_name, temper
             print(f"  skip {hc_name} ({yahoo}): only {len(df)} bars")
             continue
         x = df.iloc[-lookback:].reset_index(drop=True)
-        y_ts = future_timestamps(x["timestamps"], interval, pred_len)
+        y_ts = future_timestamps(df["timestamps"], interval, pred_len, start=x["timestamps"].iloc[-1], hours=trading_hours(yahoo))
         inputs.append((hc_name, yahoo, x, y_ts))
         print(f"  {hc_name:<8} {yahoo:<8} {len(df)} bars, last {x['timestamps'].iloc[-1]}")
     if not inputs:

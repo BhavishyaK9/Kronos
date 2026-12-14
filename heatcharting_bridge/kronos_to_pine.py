@@ -60,41 +60,70 @@ def fetch_yahoo(symbol: str, interval: str) -> pd.DataFrame:
         "close": q["close"], "volume": q["volume"],
     }).dropna(subset=["open", "high", "low", "close"])
     df["volume"] = df["volume"].fillna(0).astype(float)
+    step = pd.Timedelta(INTERVALS[interval][0])
+    if interval != "1d" and len(df) > 2:
+        # Yahoo appends a live tick stamped off the bar grid (e.g. 04:30:09); it is not a closed bar.
+        # Use the series' own offset (NIFTY hourly bars sit at :15), not the clock's.
+        offset = df["timestamps"] - df["timestamps"].dt.floor(step)
+        df = df[offset == offset.mode().iloc[0]]
     df = df.drop_duplicates("timestamps").sort_values("timestamps").reset_index(drop=True)
     # Drop the still-forming last candle so the model only sees closed bars.
-    step = pd.Timedelta(INTERVALS[interval][0])
     if interval != "1d" and df["timestamps"].iloc[-1] + step > pd.Timestamp.now(tz="UTC"):
         df = df.iloc[:-1]
     return df
 
 
-def future_timestamps(hist: pd.Series, interval: str, n: int) -> pd.DatetimeIndex:
-    """Future bar times that respect the market's trading hours seen in the history.
+def trading_hours(symbol: str):
+    """(weekday, hour) pairs the market traded in, from ~60 days of hourly bars, or None for 24/7."""
+    url = (f"https://query2.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(symbol)}"
+           f"?interval=1h&range=60d")
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        ts = pd.to_datetime(json.load(r)["chart"]["result"][0]["timestamp"], unit="s", utc=True)
+    pairs = set(zip(ts.weekday, ts.hour))
+    return None if len(pairs) >= 7 * 24 - 2 else pairs  # crypto: every hour of every day
 
-    24/7 markets (crypto) get a plain sequence; session markets (stocks, indices,
-    futures) skip times-of-day and weekdays that never appear in recent history.
+
+def future_timestamps(hist: pd.Series, interval: str, n: int, start=None, hours=None) -> pd.DatetimeIndex:
+    """Future bar times that follow the market's trading calendar.
+
+    `hours`: (weekday, hour) pairs the market trades in, from trading_hours(); None means 24/7.
+    Minutes-of-hour come from `hist` (the fetched intraday bars), so a market whose bars sit
+    at :15 keeps them there. `start` is the last input bar (defaults to the end of `hist`).
     """
     step = pd.Timedelta(INTERVALS[interval][0])
-    recent = hist.iloc[-min(len(hist), 2000):]
+    t = hist.iloc[-1] if start is None else start
     if interval == "1d":
-        weekdays = set(recent.dt.weekday)
-        out, t = [], hist.iloc[-1]
+        weekdays = set(hist.dt.weekday)
+        out = []
         while len(out) < n:
             t += step
             if t.weekday() in weekdays:
                 out.append(t)
         return pd.DatetimeIndex(out)
-    slots = set(zip(recent.dt.weekday, recent.dt.hour, recent.dt.minute))
-    out, t, guard = [], hist.iloc[-1], 0
-    while len(out) < n and guard < n * 2000:
+    # Minutes traded within each clock hour (NIFTY's 03:xx hour only trades from :45).
+    # An hour seen with nearly every slot is treated as fully open, so a minute Yahoo
+    # happened to leave out does not shift the forecast by a bar.
+    per_hour = {}
+    for h, m in zip(hist.dt.hour, hist.dt.minute):
+        per_hour.setdefault(h, set()).add(m)
+    slots_per_hour = max(1, int(pd.Timedelta("1h") / step))
+    grid = set(hist.dt.minute)
+    def minute_ok(h, m):
+        seen = per_hour.get(h)
+        if seen is None:
+            return hours is None
+        return m in seen or (len(seen) >= 0.9 * slots_per_hour and m in grid | {m} and (m * 60) % step.seconds == 0)
+    out, guard = [], 0
+    while len(out) < n and guard < n * 20000:
         t += step
         guard += 1
-        if (t.weekday(), t.hour, t.minute) in slots:
+        if (hours is None or (t.weekday(), t.hour) in hours) and minute_ok(t.hour, t.minute):
             out.append(t)
     return pd.DatetimeIndex(out)
 
 
-def run_forecast(df, interval, lookback, pred_len, samples, model_name, temperature, top_p):
+def run_forecast(df, hours, interval, lookback, pred_len, samples, model_name, temperature, top_p):
     model_id, tok_id, max_ctx = MODELS[model_name]
     tokenizer = KronosTokenizer.from_pretrained(tok_id)
     model = Kronos.from_pretrained(model_id)
@@ -104,7 +133,7 @@ def run_forecast(df, interval, lookback, pred_len, samples, model_name, temperat
     x = df.iloc[-lookback:].reset_index(drop=True)
     x_df = x[["open", "high", "low", "close", "volume"]]
     x_ts = x["timestamps"].dt.tz_localize(None)
-    y_ts = future_timestamps(x["timestamps"], interval, pred_len)
+    y_ts = future_timestamps(df["timestamps"], interval, pred_len, start=x["timestamps"].iloc[-1], hours=hours)
     y_ts_naive = pd.Series(y_ts.tz_localize(None))
 
     # Independent sample paths in one batch -> median path + percentile band.
@@ -216,7 +245,7 @@ def main():
         sys.exit(f"Only {len(df)} bars returned for {args.symbol} {args.interval}; need at least 64.")
     print(f"Fetched {len(df)} bars of {args.symbol} {args.interval}; last closed bar {df['timestamps'].iloc[-1]}")
 
-    x, fc = run_forecast(df, args.interval, args.lookback, args.pred_len, args.samples,
+    x, fc = run_forecast(df, trading_hours(args.symbol), args.interval, args.lookback, args.pred_len, args.samples,
                          args.model, args.temperature, args.top_p)
     anchor = x.iloc[-1]
     pine = build_pine(args.symbol, args.interval, args.model, args.samples, anchor, fc)
