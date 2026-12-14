@@ -60,9 +60,12 @@ def fetch_yahoo(symbol: str, interval: str) -> pd.DataFrame:
         "close": q["close"], "volume": q["volume"],
     }).dropna(subset=["open", "high", "low", "close"])
     df["volume"] = df["volume"].fillna(0).astype(float)
+    step = pd.Timedelta(INTERVALS[interval][0])
+    if interval != "1d":
+        # Yahoo appends a live tick stamped off the bar grid (e.g. 04:30:09); it is not a closed bar.
+        df = df[df["timestamps"] == df["timestamps"].dt.floor(step)]
     df = df.drop_duplicates("timestamps").sort_values("timestamps").reset_index(drop=True)
     # Drop the still-forming last candle so the model only sees closed bars.
-    step = pd.Timedelta(INTERVALS[interval][0])
     if interval != "1d" and df["timestamps"].iloc[-1] + step > pd.Timestamp.now(tz="UTC"):
         df = df.iloc[:-1]
     return df
